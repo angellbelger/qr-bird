@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QR Code Generator</title>
+<meta name="description" content="Generate, customise and export scannable QR codes in PNG and SVG.">
+<style>
+/* =========================================================
+   QR Code Generator — scoped under .qrg
+   ========================================================= */
+.qrg, .qrg *, .qrg *::before, .qrg *::after { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: #f3f4f7; }
+
+.qrg {
+  --text: #1d1d1f;
+  --text-2: #565b66;
+  --text-3: #8b909a;
+  --accent: #4a67d6;
+  --accent-strong: #3c58c4;
+  --accent-soft: rgba(74, 103, 214, .14);
+  --hair: rgba(20, 26, 44, .08);
+  --hair-2: rgba(20, 26, 44, .12);
+  --field: rgba(255, 255, 255, .62);
+  --field-hover: rgba(255, 255, 255, .82);
+  --ok: #2f9468;
+  --warn: #c0861f;
+  --bad: #cc4b43;
+  --r-xl: 28px;
+  --r-lg: 20px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  --shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 0 0 1px rgba(20,26,44,.035), 0 18px 48px -18px rgba(20,26,44,.16), 0 2px 6px -2px rgba(20,26,44,.05);
+
+  position: relative;
+  min-height: 100vh;
+  color: var(--text);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -.005em;
+  padding: clamp(16px, 3vw, 40px);
+  padding-bottom: 64px;
+  isolation: isolate;
+}
+
+/* ---------- ambient background ---------- */
+.qrg .qg-ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: radial-gradient(1200px 800px at 10% -10%, #ffffff 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, #f7f8fa 0%, #eff1f5 100%); }
+.qrg .qg-blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .9; will-change: transform; }
+.qrg .qg-blob.b1 { width: 46vw; height: 46vw; left: -10vw; top: -8vw; background: rgba(176, 196, 255, .55); animation: qgFloat 38s var(--ease) infinite alternate; }
+.qrg .qg-blob.b2 { width: 38vw; height: 38vw; right: -8vw; top: 12vh; background: rgba(255, 214, 196, .5); animation: qgFloat 44s var(--ease) infinite alternate-reverse; }
+.qrg .qg-blob.b3 { width: 40vw; height: 40vw; left: 30vw; bottom: -18vw; background: rgba(196, 232, 220, .5); animation: qgFloat 52s var(--ease) infinite alternate; }
+.qrg .qg-blob.b4 { width: 26vw; height: 26vw; left: 52vw; top: -6vw; background: rgba(226, 210, 255, .45); animation: qgFloat 46s var(--ease) infinite alternate-reverse; }
+@keyframes qgFloat { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(4vw, 3vw, 0) scale(1.08); } }
+
+/* ---------- glass ---------- */
+.qrg .glass {
+  background: linear-gradient(180deg, rgba(255,255,255,.74) 0%, rgba(255,255,255,.52) 100%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid rgba(255,255,255,.85);
+  box-shadow: var(--shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .qrg .glass { background: rgba(255,255,255,.92); }
+}
+
+/* ---------- layout ---------- */
+.qrg .qg-shell { max-width: 1240px; margin: 0 auto; }
+.qrg .qg-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 14px 18px; border-radius: var(--r-lg); margin-bottom: 20px; }
+.qrg .qg-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.qrg .qg-mark { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(160deg, #ffffff, #eef1f8); border: 1px solid rgba(20,26,44,.07); box-shadow: inset 0 1px 0 #fff, 0 4px 12px -4px rgba(20,26,44,.18); }
+.qrg .qg-title { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
+.qrg .qg-sub { margin: 1px 0 0; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.qrg .qg-main { display: grid; grid-template-columns: minmax(340px, 460px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.qrg .qg-panel { border-radius: var(--r-xl); padding: 8px; }
+.qrg .qg-preview { position: sticky; top: 20px; border-radius: var(--r-xl); padding: 22px; }
+
+/* ---------- accordion sections ---------- */
+.qrg .qg-sec { border-radius: var(--r-lg); transition: background .3s var(--ease); }
+.qrg .qg-sec + .qg-sec { margin-top: 2px; }
+.qrg .qg-sec.open { background: rgba(255,255,255,.42); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
+.qrg .qg-sec-btn { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; font: inherit; border-radius: var(--r-lg); }
+.qrg .qg-sec-btn:hover { background: rgba(255,255,255,.4); }
+.qrg .qg-sec-ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--text-2);
+  background: rgba(255,255,255,.75); border: 1px solid var(--hair); box-shadow: inset 0 1px 0 #fff; transition: color .2s, background .2s; }
+.qrg .qg-sec.open .qg-sec-ico { color: var(--accent); }
+.qrg .qg-sec-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qrg .qg-sec-name { font-weight: 600; font-size: 14.5px; letter-spacing: -.01em; }
+.qrg .qg-sec-sum { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qrg .qg-chev { flex: none; color: var(--text-3); transition: transform .35s var(--ease); }
+.qrg .qg-sec.open .qg-chev { transform: rotate(180deg); }
+.qrg .qg-sec-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s var(--ease); }
+.qrg .qg-sec.open .qg-sec-body { grid-template-rows: 1fr; }
+.qrg .qg-sec-inner { overflow: hidden; min-height: 0; }
+.qrg .qg-sec-pad { padding: 4px 14px 18px; display: grid; gap: 16px; opacity: 0; transform: translateY(-4px); transition: opacity .3s var(--ease), transform .35s var(--ease); }
+.qrg .qg-sec.open .qg-sec-pad { opacity: 1; transform: none; }
+
+/* ---------- fields ---------- */
+.qrg #qgForm { display: grid; gap: 14px; }
+.qrg .qg-field { display: grid; gap: 7px; min-width: 0; }
+.qrg .qg-label { font-size: 12.5px; font-weight: 550; color: var(--text-2); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qrg .qg-label .qg-val { font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.qrg .qg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.qrg .qg-hint { font-size: 12px; color: var(--text-3); margin: -2px 0 0; }
+.qrg .qg-err { font-size: 12px; color: var(--bad); margin: -2px 0 0; display: none; }
+.qrg .qg-field.invalid .qg-err { display: block; }
+
+.qrg input[type=text], .qrg input[type=url], .qrg input[type=email], .qrg input[type=tel], .qrg input[type=password], .qrg input[type=number], .qrg textarea, .qrg select {
+  width: 100%; font: inherit; font-size: 14.5px; color: var(--text); background: var(--field); border: 1px solid var(--hair-2);
+  border-radius: 12px; padding: 10px 12px; outline: none; transition: border-color .2s, box-shadow .2s, background .2s; -webkit-appearance: none; appearance: none; }
+.qrg textarea { resize: vertical; min-height: 92px; line-height: 1.45; }
+.qrg input:hover, .qrg textarea:hover, .qrg select:hover { background: var(--field-hover); }
+.qrg input:focus, .qrg textarea:focus, .qrg select:focus { background: #fff; border-color: rgba(74,103,214,.55); box-shadow: 0 0 0 4px var(--accent-soft); }
+.qrg .qg-field.invalid input, .qrg .qg-field.invalid textarea { border-color: rgba(204,75,67,.55); box-shadow: 0 0 0 4px rgba(204,75,67,.1); }
+.qrg ::placeholder { color: #a6abb4; }
+.qrg select { padding-right: 34px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b909a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; }
+
+.qrg .qg-input-wrap { position: relative; }
+.qrg .qg-input-wrap input { padding-right: 44px; }
+.qrg .qg-reveal { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; background: none; border-radius: 8px; color: var(--text-3); cursor: pointer; display: grid; place-items: center; }
+.qrg .qg-reveal:hover { color: var(--text); background: rgba(20,26,44,.05); }
+
+/* colour field */
+.qrg .qg-color { display: flex; align-items: center; gap: 8px; background: var(--field); border: 1px solid var(--hair-2); border-radius: 12px; padding: 5px 6px 5px 5px; transition: border-color .2s, box-shadow .2s, background .2s; }
+.qrg .qg-color:focus-within { background: #fff; border-color: rgba(74,103,214,.55); box-shadow: 0 0 0 4px var(--accent-soft); }
+.qrg .qg-color.invalid { border-color: rgba(204,75,67,.55); }
+.qrg .qg-swatch { position: relative; width: 30px; height: 30px; border-radius: 8px; flex: none; overflow: hidden; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(20,26,44,.12); }
+.qrg .qg-swatch input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.qrg .qg-swatch span { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(20,26,44,.12); pointer-events: none; }
+.qrg .qg-color input[type=text] { border: 0; background: none; box-shadow: none; padding: 4px 2px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13.5px; text-transform: uppercase; min-width: 0; }
+.qrg .qg-color input[type=text]:focus { box-shadow: none; }
+
+/* switch */
+.qrg .qg-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qrg .qg-switch-row .qg-st { display: grid; gap: 1px; }
+.qrg .qg-switch-row .qg-st b { font-weight: 550; font-size: 14px; }
+.qrg .qg-switch-row .qg-st small { color: var(--text-3); font-size: 12px; }
+.qrg .qg-switch { position: relative; width: 44px; height: 26px; flex: none; }
+.qrg .qg-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.qrg .qg-switch span { position: absolute; inset: 0; border-radius: 99px; background: rgba(20,26,44,.14); transition: background .25s var(--ease); box-shadow: inset 0 1px 2px rgba(20,26,44,.08); }
+.qrg .qg-switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(20,26,44,.22), 0 0 0 .5px rgba(20,26,44,.06); transition: transform .3s var(--ease); }
+.qrg .qg-switch input:checked + span { background: var(--accent); }
+.qrg .qg-switch input:checked + span::after { transform: translateX(18px); }
+.qrg .qg-switch input:focus-visible + span { box-shadow: 0 0 0 4px var(--accent-soft); }
+
+/* range */
+.qrg input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; cursor: pointer; --p: 50%; }
+.qrg input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) 0 var(--p), rgba(20,26,44,.12) var(--p) 100%); }
+.qrg input[type=range]::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(20,26,44,.12); }
+.qrg input[type=range]::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--accent); }
+.qrg input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 2px 8px rgba(20,26,44,.22), 0 0 0 .5px rgba(20,26,44,.1); transition: transform .2s var(--ease); }
+.qrg input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 2px 8px rgba(20,26,44,.22), 0 0 0 .5px rgba(20,26,44,.1); }
+.qrg input[type=range]:active::-webkit-slider-thumb { transform: scale(1.1); }
+.qrg input[type=range]:focus-visible { outline: none; }
+.qrg input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--accent-soft), 0 2px 8px rgba(20,26,44,.22); }
+.qrg input[type=range]:disabled { cursor: not-allowed; }
+
+/* segmented */
+.qrg .qg-seg { display: flex; padding: 3px; gap: 2px; border-radius: 12px; background: rgba(20,26,44,.055); box-shadow: inset 0 1px 2px rgba(20,26,44,.05); }
+.qrg .qg-seg button { flex: 1; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 550; color: var(--text-2); padding: 7px 8px; border-radius: 9px; cursor: pointer; transition: background .25s var(--ease), color .2s, box-shadow .25s; white-space: nowrap; }
+.qrg .qg-seg button:hover:not(:disabled) { color: var(--text); }
+.qrg .qg-seg button[aria-pressed=true] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(20,26,44,.12), 0 0 0 .5px rgba(20,26,44,.06); }
+.qrg .qg-seg button:disabled { opacity: .38; cursor: not-allowed; }
+
+/* type chips */
+.qrg .qg-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.qrg .qg-chip { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 8px; border-radius: 12px; border: 1px solid transparent; background: rgba(255,255,255,.45); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; transition: all .25s var(--ease); }
+.qrg .qg-chip:hover { background: rgba(255,255,255,.8); color: var(--text); }
+.qrg .qg-chip[aria-pressed=true] { background: #fff; color: var(--accent); border-color: rgba(74,103,214,.28); box-shadow: 0 4px 14px -6px rgba(74,103,214,.35); }
+
+/* style tiles */
+.qrg .qg-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.qrg .qg-tiles.five { grid-template-columns: repeat(5, 1fr); }
+.qrg .qg-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 12px; border: 1px solid var(--hair); background: rgba(255,255,255,.5); cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 550; color: var(--text-2); transition: all .25s var(--ease); }
+.qrg .qg-tile svg { width: 34px; height: 34px; color: var(--text); }
+.qrg .qg-tile:hover { background: rgba(255,255,255,.88); transform: translateY(-1px); }
+.qrg .qg-tile[aria-pressed=true] { background: #fff; color: var(--accent); border-color: rgba(74,103,214,.4); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qrg .qg-tile[aria-pressed=true] svg { color: var(--accent); }
+
+/* presets */
+.qrg .qg-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.qrg .qg-preset { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 8px 6px 9px; border-radius: 14px; border: 1px solid var(--hair); background: rgba(255,255,255,.5); cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 550; color: var(--text-2); transition: all .25s var(--ease); }
+.qrg .qg-preset .qg-pv { width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(20,26,44,.06); }
+.qrg .qg-preset .qg-pv svg { width: 100%; height: 100%; display: block; }
+.qrg .qg-preset:hover { background: rgba(255,255,255,.9); transform: translateY(-1px); }
+.qrg .qg-preset[aria-pressed=true] { background: #fff; color: var(--accent); border-color: rgba(74,103,214,.4); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* dropzone / logo */
+.qrg .qg-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 22px 16px; border-radius: 16px; border: 1.5px dashed rgba(20,26,44,.16); background: rgba(255,255,255,.4); cursor: pointer; transition: all .25s var(--ease); color: var(--text-2); font-size: 13.5px; }
+.qrg .qg-drop:hover, .qrg .qg-drop.drag { border-color: rgba(74,103,214,.55); background: rgba(255,255,255,.8); color: var(--text); }
+.qrg .qg-drop.drag { box-shadow: 0 0 0 4px var(--accent-soft); }
+.qrg .qg-drop small { color: var(--text-3); font-size: 12px; }
+.qrg .qg-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.qrg .qg-logo-card { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.7); border: 1px solid var(--hair); }
+.qrg .qg-logo-thumb { width: 48px; height: 48px; border-radius: 10px; flex: none; display: grid; place-items: center; overflow: hidden;
+  background: repeating-conic-gradient(#eef0f3 0 25%, #fff 0 50%) 0 0 / 12px 12px; box-shadow: inset 0 0 0 1px rgba(20,26,44,.08); }
+.qrg .qg-logo-thumb img { max-width: 100%; max-height: 100%; display: block; }
+.qrg .qg-logo-meta { flex: 1; min-width: 0; }
+.qrg .qg-logo-meta b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qrg .qg-logo-meta small { color: var(--text-3); font-size: 12px; }
+.qrg .qg-logo-actions { display: flex; gap: 6px; }
+
+.qrg .qg-note { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--text-2); padding: 10px 12px; border-radius: 12px; background: rgba(74,103,214,.07); border: 1px solid rgba(74,103,214,.12); }
+.qrg .qg-note svg { flex: none; margin-top: 1px; color: var(--accent); }
+
+.qrg [hidden] { display: none !important; }
+.qrg .is-disabled { opacity: .45; pointer-events: none; }
+
+/* ---------- buttons ---------- */
+.qrg .qg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; border: 1px solid var(--hair-2); color: var(--text); background: rgba(255,255,255,.75); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20,26,44,.05); transition: transform .15s var(--ease), background .2s, box-shadow .2s, opacity .2s; white-space: nowrap; text-decoration: none; }
+.qrg .qg-btn:hover:not(:disabled) { background: #fff; box-shadow: inset 0 1px 0 #fff, 0 4px 14px -6px rgba(20,26,44,.2); }
+.qrg .qg-btn:active:not(:disabled) { transform: scale(.98); }
+.qrg .qg-btn:disabled { opacity: .45; cursor: not-allowed; }
+.qrg .qg-btn.sm { height: 32px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
+.qrg .qg-btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); }
+.qrg .qg-btn.ghost:hover:not(:disabled) { background: rgba(255,255,255,.7); color: var(--text); box-shadow: none; }
+.qrg .qg-btn.danger { color: var(--bad); }
+.qrg .qg-btn.primary { color: #fff; border-color: rgba(40,60,150,.25); background: linear-gradient(180deg, #5874e0 0%, #4a67d6 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px -8px rgba(74,103,214,.65); }
+.qrg .qg-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #607be3 0%, #4462d2 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 10px 24px -10px rgba(74,103,214,.75); }
+.qrg .qg-btn.lg { height: 48px; font-size: 15px; border-radius: 14px; padding: 0 20px; }
+.qrg :focus-visible { outline: 2px solid rgba(74,103,214,.55); outline-offset: 2px; }
+.qrg input:focus-visible, .qrg textarea:focus-visible, .qrg select:focus-visible { outline: none; }
+
+/* ---------- preview ---------- */
+.qrg .qg-pv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.qrg .qg-pv-head h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
+.qrg .qg-pv-head p { margin: 1px 0 0; font-size: 12.5px; color: var(--text-3); }
+.qrg .qg-badge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px 6px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.75); border: 1px solid var(--hair); cursor: pointer; color: var(--text-2); font-family: inherit; transition: background .2s; }
+.qrg .qg-badge:hover { background: #fff; }
+.qrg .qg-badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); box-shadow: 0 0 0 3px rgba(139,144,154,.18); }
+.qrg .qg-badge[data-level=excellent] i, .qrg .qg-badge[data-level=good] i { background: var(--ok); box-shadow: 0 0 0 3px rgba(47,148,104,.16); }
+.qrg .qg-badge[data-level=fair] i { background: var(--warn); box-shadow: 0 0 0 3px rgba(192,134,31,.16); }
+.qrg .qg-badge[data-level=poor] i { background: var(--bad); box-shadow: 0 0 0 3px rgba(204,75,67,.16); }
+
+.qrg .qg-stage { position: relative; border-radius: 24px; padding: clamp(18px, 4vw, 44px); background: linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,.25)); border: 1px solid rgba(255,255,255,.75); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(20,26,44,.03); display: grid; place-items: center; }
+.qrg .qg-canvas { position: relative; width: 100%; max-width: 400px; aspect-ratio: 1; border-radius: 6px; }
+.qrg .qg-canvas.checker { background: repeating-conic-gradient(rgba(20,26,44,.07) 0 25%, rgba(255,255,255,.6) 0 50%) 0 0 / 16px 16px; border-radius: 10px; }
+.qrg .qg-canvas > .qg-art { width: 100%; height: 100%; transition: opacity .3s var(--ease), filter .3s var(--ease); filter: drop-shadow(0 18px 30px rgba(20,26,44,.12)) drop-shadow(0 2px 4px rgba(20,26,44,.06)); }
+.qrg .qg-canvas.checker > .qg-art { filter: none; }
+.qrg .qg-canvas > .qg-art svg { width: 100%; height: 100%; display: block; }
+.qrg .qg-canvas.muted > .qg-art { opacity: .14; filter: blur(.5px); }
+.qrg .qg-overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; pointer-events: none; }
+.qrg .qg-overlay div { max-width: 260px; padding: 14px 18px; border-radius: 16px; font-size: 13.5px; color: var(--text-2);
+  background: rgba(255,255,255,.78); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 10px 30px -14px rgba(20,26,44,.25); }
+.qrg .qg-overlay b { display: block; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+.qrg .qg-overlay.err b { color: var(--bad); }
+.qrg .qg-pop { animation: qgPop .45s var(--ease); }
+@keyframes qgPop { from { transform: scale(.985); opacity: .6; } to { transform: none; opacity: 1; } }
+
+.qrg .qg-meta { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 16px 0 0; }
+.qrg .qg-meta span { font-size: 12px; color: var(--text-2); padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.6); border: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+.qrg .qg-encoded { margin: 12px auto 0; max-width: 460px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; color: var(--text-3); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qrg .qg-checks { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.qrg .qg-checks li { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; color: var(--text-2); padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.55); border: 1px solid var(--hair); }
+.qrg .qg-checks li i { flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--ok); }
+.qrg .qg-checks li.fair i { background: var(--warn); }
+.qrg .qg-checks li.poor i { background: var(--bad); }
+.qrg .qg-checks li.info i { background: var(--text-3); }
+
+.qrg .qg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.qrg .qg-actions .qg-btn.primary { grid-column: 1 / -1; }
+
+/* ---------- toast ---------- */
+.qrg .qg-toasts { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; z-index: 50; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
+.qrg .qg-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 14px; font-size: 13.5px; font-weight: 550;
+  background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); border: 1px solid rgba(255,255,255,.95);
+  box-shadow: 0 16px 40px -16px rgba(20,26,44,.3), 0 0 0 1px rgba(20,26,44,.04); animation: qgToastIn .4s var(--ease); }
+.qrg .qg-toast.out { animation: qgToastOut .3s var(--ease) forwards; }
+.qrg .qg-toast.error { color: var(--bad); }
+.qrg .qg-toast .qg-btn { height: 28px; font-size: 12.5px; padding: 0 10px; border-radius: 8px; }
+.qrg .qg-toast:not(:has(.qg-btn)) { padding-right: 16px; }
+@keyframes qgToastIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes qgToastOut { to { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+.qrg .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.qrg .qg-inline-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+.qrg .qg-counter { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.qrg .qg-counter.over { color: var(--bad); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1020px) {
+  .qrg .qg-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .qrg .qg-presets { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 760px) {
+  .qrg { padding: 12px 12px 72px; }
+  .qrg .qg-main { grid-template-columns: 1fr; gap: 14px; }
+  .qrg .qg-preview { position: relative; top: 0; order: -1; padding: 16px; }
+  .qrg .qg-canvas { max-width: 300px; }
+  .qrg .qg-head { padding: 12px 12px 12px 14px; margin-bottom: 14px; }
+  .qrg .qg-sub { display: none; }
+}
+@media (max-width: 420px) {
+  .qrg .qg-types { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .qrg .qg-chip { font-size: 11px; padding: 8px 2px 7px; }
+  .qrg .qg-tiles.five { grid-template-columns: repeat(3, 1fr); }
+  .qrg .qg-row { grid-template-columns: 1fr; }
+  .qrg .qg-presets { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .qrg .qg-preset { padding: 6px 4px 7px; font-size: 10.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qrg *, .qrg *::before, .qrg *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="qrg" id="qrg">
+  <div class="qg-ambient" aria-hidden="true"><div class="qg-blob b1"></div><div class="qg-blob b2"></div><div class="qg-blob b3"></div><div class="qg-blob b4"></div></div>
+
+  <div class="qg-shell">
+    <header class="qg-head glass">
+      <div class="qg-brand">
+        <div class="qg-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>
+        </div>
+        <div style="min-width:0">
+          <h1 class="qg-title">QR Code Generator</h1>
+          <p class="qg-sub">Create, style and export scannable QR codes — everything runs in your browser.</p>
+        </div>
+      </div>
+      <button class="qg-btn ghost sm" id="qgResetAll" type="button" title="Reset every setting to its default">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        Reset all
+      </button>
+    </header>
+
+    <main class="qg-main">
+      <!-- ================= CUSTOMISATION PANEL ================= -->
+      <aside class="qg-panel glass" aria-label="QR code settings" id="qgPanel">
+
+        <!-- CONTENT -->
+        <section class="qg-sec open" data-sec="content">
+          <button class="qg-sec-btn" type="button" aria-expanded="true" aria-controls="sec-content">
+            <span class="qg-sec-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+            <span class="qg-sec-txt"><span class="qg-sec-name">Content</span><span class="qg-sec-sum" data-sum="content">Website URL</span></span>
+            <svg class="qg-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="qg-sec-body" id="sec-content"><div class="qg-sec-inner"><div class="qg-sec-pad">
+            <div class="qg-types" id="qgTypes" role="group" aria-label="Content type"></div>
+            <form id="qgForm" novalidate autocomplete="off" onsubmit="return false"></form>
+            <div class="qg-inline-actions">
+              <span class="qg-counter" id="qgCounter" aria-live="polite"></span>
+              <button class="qg-btn sm" type="button" id="qgClear">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                Clear content
+              </button>
+            </div>
+          </div></div></div>
+        </section>
+
+        <!-- PRESETS -->
+        <section class="qg-sec" data-sec="presets">
+          <button class="qg-sec-btn" type="button" aria-expanded="false" aria-controls="sec-presets">
+            <span class="qg-sec-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/></svg></span>
+            <span class="qg-sec-txt"><span class="qg-sec-name">Presets</span><span class="qg-sec-sum" data-sum="presets">Classic</span></span>
+            <svg class="qg-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="qg-sec-body" id="sec-presets"><div class="qg-sec-inner"><div class="qg-sec-pad">
+            <div class="qg-presets" id="qgPresets" role="group" aria-label="Style presets"></div>
+            <p class="qg-hint">Presets are a starting point — every colour and shape stays editable afterwards.</p>
+          </div></div></div>
+        </section>
+
+        <!-- COLOURS -->
+        <section class="qg-sec" data-sec="colors">
+          <button class="qg-sec-btn" type="button" aria-expanded="false" aria-controls="sec-colors">
+            <span class="qg-sec-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" opacity=".35"/></svg></span>
+            <span class="qg-sec-txt"><span class="qg-sec-name">Colours</span><span class="qg-sec-sum" data-sum="colors">#1D1D1F</span></span>
+            <svg class="qg-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="qg-sec-body" id="sec-colors"><div class="qg-sec-inner"><div class="qg-sec-pad">
+            <div class="qg-row">
+              <div class="qg-field"><span class="qg-label">Foreground</span><div class="qg-color" data-color="fg"></div></div>
+              <div class="qg-field"><span class="qg-label">Background</span><div class="qg-color" data-color="bg" data-disable-if="transparent"></div></div>
+            </div>
+            <button class="qg-btn sm" type="button" id="qgSwap" style="justify-self:start">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
+              Swap colours
+            </button>
+
+            <div class="qg-switch-row">
+              <div class="qg-st"><b>Gradient</b><small>Blend the modules between two colours</small></div>
+              <label class="qg-switch"><input type="checkbox" data-bind="gradOn" aria-label="Enable gradient"><span></span></label>
+            </div>
+            <div class="qg-field" data-show-if="gradOn">
+              <div class="qg-seg" data-choice="gradType" role="group" aria-label="Gradient type">
+                <button type="button" data-value="linear">Linear</button><button type="button" data-value="radial">Radial</button>
+              </div>
+            </div>
+            <div class="qg-row" data-show-if="gradOn">
+              <div class="qg-field"><span class="qg-label">Second colour</span><div class="qg-color" data-color="grad2"></div></div>
+              <div class="qg-field" data-show-if="gradType=linear"><span class="qg-label">Angle <span class="qg-val" data-out="gradAngle"></span></span><input type="range" min="0" max="360" step="5" data-bind="gradAngle" aria-label="Gradient angle"></div>
+            </div>
+
+            <div class="qg-switch-row">
+              <div class="qg-st"><b>Custom corner colours</b><small>Colour the three position markers separately</small></div>
+              <label class="qg-switch"><input type="checkbox" data-bind="eyeCustom" aria-label="Custom corner colours"><span></span></label>
+            </div>
+            <div class="qg-row" data-show-if="eyeCustom">
+              <div class="qg-field"><span class="qg-label">Corner frame</span><div class="qg-color" data-color="eyeFrame"></div></div>
+              <div class="qg-field"><span class="qg-label">Corner centre</span><div class="qg-color" data-color="eyeBall"></div></div>
+            </div>
+          </div></div></div>
+        </section>
+
+        <!-- LOGO -->
+        <section class="qg-sec" data-sec="logo">
+          <button class="qg-sec-btn" type="button" aria-expanded="false" aria-controls="sec-logo">
+            <span class="qg-sec-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span>
+            <span class="qg-sec-txt"><span class="qg-sec-name">Logo</span><span class="qg-sec-sum" data-sum="logo">None</span></span>
+            <svg class="qg-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="qg-sec-body" id="sec-logo"><div class="qg-sec-inner"><div class="qg-sec-pad">
+            <label class="qg-drop" id="qgDrop" data-show-if="!hasLogo">
+              <input type="file" id="qgFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif,image/bmp">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              <span><b>Upload a logo</b> or drop an image here</span>
+              <small>PNG, JPG, SVG, WebP, GIF · up to 8 MB</small>
+            </label>
+            <div class="qg-logo-card" data-show-if="hasLogo">
+              <div class="qg-logo-thumb"><img id="qgLogoThumb" alt=""></div>
+              <div class="qg-logo-meta"><b id="qgLogoName">logo.png</b><small id="qgLogoInfo"></small></div>
+              <div class="qg-logo-actions">
+                <button class="qg-btn sm" type="button" id="qgLogoReplace">Replace</button>
+                <button class="qg-btn sm danger" type="button" id="qgLogoRemove" aria-label="Remove logo">Remove</button>
+              </div>
+            </div>
+            <div class="qg-note" data-show-if="hasLogo">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>Error correction is raised to at least <b>Q</b> (default <b>H</b>) while a logo is placed, so the code still scans with its centre covered.</span>
+            </div>
+            <div class="qg-field" data-disable-if="!hasLogo"><span class="qg-label">Logo size <span class="qg-val" data-out="logoSize"></span></span><input type="range" min="10" max="30" step="1" data-bind="logoSize" aria-label="Logo size"></div>
+            <div class="qg-field" data-disable-if="!hasLogo"><span class="qg-label">Padding <span class="qg-val" data-out="logoPad"></span></span><input type="range" min="0" max="30" step="1" data-bind="logoPad" aria-label="Logo padding"></div>
+            <div class="qg-field" data-disable-if="!hasLogo"><span class="qg-label">Corner radius <span class="qg-val" data-out="logoRadius"></span></span><input type="range" min="0" max="100" step="2" data-bind="logoRadius" aria-label="Logo corner radius"></div>
+            <div class="qg-switch-row" data-disable-if="!hasLogo">
+              <div class="qg-st"><b>Logo background</b><small>Solid plate behind the logo</small></div>
+              <label class="qg-switch"><input type="checkbox" data-bind="logoBg" aria-label="Logo background"><span></span></label>
+            </div>
+            <div class="qg-field" data-show-if="logoBg" data-disable-if="!hasLogo"><span class="qg-label">Plate colour</span><div class="qg-color" data-color="logoBgColor"></div></div>
+            <div class="qg-switch-row" data-disable-if="!hasLogo">
+              <div class="qg-st"><b>Clear modules behind logo</b><small>Recommended for clean, reliable results</small></div>
+              <label class="qg-switch"><input type="checkbox" data-bind="excavate" aria-label="Clear modules behind logo"><span></span></label>
+            </div>
+          </div></div></div>
+        </section>
+
+        <!-- QR STYLE -->
+        <section class="qg-sec" data-sec="style">
+          <button class="qg-sec-btn" type="button" aria-expanded="false" aria-controls="sec-style">
+            <span class="qg-sec-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="6" r="2.2"/><circle cx="12" cy="6" r="2.2"/><rect x="15.8" y="3.8" width="4.4" height="4.4" rx="1"/><circle cx="6" cy="12" r="2.2"/><rect x="9.8" y="9.8" width="4.4" height="4.4" rx="1"/><circle cx="18" cy="12" r="2.2"/><rect x="3.8" y="15.8" width="4.4" height="4.4" rx="1"/><circle cx="12" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/></svg></span>
+            <span class="qg-sec-txt"><span class="qg-sec-name">QR Style</span><span class="qg-sec-sum" data-sum="style">Square</span></span>
+            <svg class="qg-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="qg-sec-body" id="sec-style"><div class="qg-sec-inner"><div class="qg-sec-pad">
+            <div class="qg-field"><span class="qg-label">Module pattern</span><div class="qg-tiles" data-choice="dots" id="qgDotTiles" role="group" aria-label="Module pattern"></div></div>
+            <div class="qg-field"><span class="qg-label">Corner frame</span><div class="qg-tiles" data-choice="frame" id="qgFrameTiles" role="group" aria-label="Corner frame shape"></div></div>
+            <div class="qg-field"><span class="qg-label">Corner centre</span><div class="qg-tiles five" data-choice="ball" id="qgBallTiles" role="group" aria-label="Corner centre shape"></div></div>
+            <div class="qg-field">
+              <span class="qg-label">Error correction <span class="qg-val" id="qgEcHint"></span></span>
+              <div class="qg-seg" data-choice="ec" role="group" aria-label="Error correction level">
+                <button type="button" data-value="L" title="Low — recovers ~7%">L · 7%</button>
+                <button type="button" data-value="M" title="Medium — recovers ~15%">M · 15%</button>
+                <button type="button" data-value="Q" title="Quartile — recovers ~25%">Q · 25%</button>
+                <button type="button" data-value="H" title="High — recovers ~30%">H · 30%</button>
+              </div>
+              <p class="qg-hint">Higher levels survive damage and logos better, but produce denser codes.</p>
+            </div>
+          </div></div></div>
+        </section>
+
+        <!-- BACKGROUND -->
+        <section class="qg-sec" data-sec="background">
+          <button class="qg-sec-btn" type="button" aria-expanded="false" aria-controls="sec-background">
+            <span class="qg-sec-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 9h18M9 21V9" opacity=".5"/></svg></span>
+            <span class="qg-sec-txt"><span class="qg-sec-name">Background</span><span class="qg-sec-sum" data-sum="background">#FFFFFF</span></span>
+            <svg class="qg-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="qg-sec-body" id="sec-background"><div class="qg-sec-inner"><div class="qg-sec-pad">
+            <div class="qg-switch-row">
+              <div class="qg-st"><b>Transparent background</b><small>Exports PNG with alpha and SVG without a fill</small></div>
+              <label class="qg-switch"><input type="checkbox" data-bind="transparent" aria-label="Transparent background"><span></span></label>
+            </div>
+            <div class="qg-field" data-disable-if="transparent"><span class="qg-label">Background colour</span><div class="qg-color" data-color="bg"></div></div>
+            <div class="qg-field" data-disable-if="transparent"><span class="qg-label">Corner radius <span class="qg-val" data-out="bgRadius"></span></span><input type="range" min="0" max="25" step="1" data-bind="bgRadius" aria-label="Background corner radius"></div>
+            <div class="qg-field"><span class="qg-label">Quiet zone (margin) <span class="qg-val" data-out="margin"></span></span><input type="range" min="0" max="8" step="1" data-bind="margin" aria-label="Quiet zone"><p class="qg-hint">The QR standard recommends 4 modules of empty space around the code.</p></div>
+          </div></div></div>
+        </section>
+
+        <!-- EXPORT -->
+        <section class="qg-sec" data-sec="export">
+          <button class="qg-sec-btn" type="button" aria-expanded="false" aria-controls="sec-export">
+            <span class="qg-sec-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></span>
+            <span class="qg-sec-txt"><span class="qg-sec-name">Export</span><span class="qg-sec-sum" data-sum="export">1024 px</span></span>
+            <svg class="qg-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="qg-sec-body" id="sec-export"><div class="qg-sec-inner"><div class="qg-sec-pad">
+            <div class="qg-field">
+              <span class="qg-label">PNG resolution</span>
+              <div class="qg-seg" data-choice="exportSize" role="group" aria-label="PNG resolution">
+                <button type="button" data-value="512">512</button><button type="button" data-value="1024">1024</button><button type="button" data-value="2048">2048</button><button type="button" data-value="4096">4096</button>
+              </div>
+              <p class="qg-hint">Pixels per side. SVG is vector and scales to any size.</p>
+            </div>
+            <div class="qg-field" id="qgFileField">
+              <label class="qg-label" for="qgFilename">File name</label>
+              <input type="text" id="qgFilename" data-bind="filename" maxlength="80" spellcheck="false" placeholder="qr-code">
+            </div>
+            <div class="qg-row">
+              <button class="qg-btn" type="button" id="qgCopySvg" data-needs-qr>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>
+                Copy SVG code
+              </button>
+              <button class="qg-btn" type="button" id="qgCopyText" data-needs-qr>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+                Copy encoded text
+              </button>
+            </div>
+          </div></div></div>
+        </section>
+      </aside>
+
+      <!-- ================= LIVE PREVIEW ================= -->
+      <section class="qg-preview glass" aria-label="Live preview">
+        <div class="qg-pv-head">
+          <div><h2>Live preview</h2><p>Exactly what you'll export</p></div>
+          <button class="qg-badge" type="button" id="qgBadge" data-level="none" aria-expanded="false" aria-controls="qgChecks"><i></i><span>Waiting for content</span></button>
+        </div>
+        <div class="qg-stage">
+          <div class="qg-canvas" id="qgCanvas">
+            <div class="qg-art" id="qgArt" role="img" aria-label="QR code preview"></div>
+            <div class="qg-overlay" id="qgOverlay"><div><b>Add some content</b>Your QR code appears here as you type.</div></div>
+          </div>
+        </div>
+        <div class="qg-meta" id="qgMeta"></div>
+        <div class="qg-encoded" id="qgEncoded"></div>
+        <ul class="qg-checks" id="qgChecks" hidden></ul>
+        <div class="qg-actions">
+          <button class="qg-btn primary lg" type="button" id="qgDlPng" data-needs-qr>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+            <span>Download PNG</span>
+          </button>
+          <button class="qg-btn" type="button" id="qgDlSvg" data-needs-qr>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+            SVG (vector)
+          </button>
+          <button class="qg-btn" type="button" id="qgCopyImg" data-needs-qr>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            Copy image
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="qg-toasts" id="qgToasts" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+// Copyright (c) 2009 Kazuhiko Arase
+// Licensed under the MIT license:
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(o*r,n*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+</script>
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     1. Utilities
+     ========================================================= */
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+  const f = (n) => +n.toFixed(3);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const utf8Len = (s) => new TextEncoder().encode(s).length;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let uid = 0;
+
+  /* =========================================================
+     2. Colour helpers
+     ========================================================= */
+  const Color = {
+    normalize(v) {
+      if (typeof v !== 'string') return null;
+      let h = v.trim().replace(/^#/, '');
+      if (/^[0-9a-f]{3}$/i.test(h)) h = h.split('').map((c) => c + c).join('');
+      return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toLowerCase() : null;
+    },
+    rgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; },
+    lum(hex) {
+      return this.rgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+        .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    },
+    contrast(a, b) { const x = this.lum(a), y = this.lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  };
+
+  /* =========================================================
+     3. Content types — fields, validation and encoding
+     ========================================================= */
+  const ICON = {
+    url: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    text: '<path d="M5 6h14M12 6v13M9 19h6"/>',
+    email: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
+    phone: '<path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    sms: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/>',
+    vcard: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16a3 3 0 0 1 6 0M15 10h3M15 14h3"/>',
+    geo: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'
+  };
+  const reEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const wifiEsc = (s) => s.replace(/([\\;,:"])/g, '\\$1');
+  const vEsc = (s) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  function normalizeUrl(v) {
+    let s = v.trim();
+    if (!s) return { empty: true };
+    if (/\s/.test(s)) return { error: 'Web addresses can’t contain spaces.' };
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+    try {
+      const u = new URL(s);
+      if (/^(https?|ftp):$/.test(u.protocol)) {
+        const h = u.hostname;
+        if (!(h === 'localhost' || /\./.test(h) || /^\[.*\]$/.test(h)) || /\.$/.test(h) || /\.\./.test(h)) return { error: 'Enter a complete address, e.g. example.com' };
+      }
+      return { value: s };
+    } catch (e) { return { error: 'This doesn’t look like a valid web address.' }; }
+  }
+  function phoneNorm(v) {
+    const s = v.trim();
+    if (!/^\+?[0-9\s().\-]+$/.test(s)) return null;
+    const digits = s.replace(/\D/g, '');
+    if (digits.length < 3 || digits.length > 15) return null;
+    return (s.startsWith('+') ? '+' : '') + digits;
+  }
+
+  const TYPES = {
+    url: {
+      label: 'URL', name: 'Website URL',
+      fields: [{ key: 'url', label: 'Website address', type: 'url', placeholder: 'https://example.com', inputmode: 'url', hint: 'https:// is added automatically if you leave it out.' }],
+      build(v) {
+        const r = normalizeUrl(v.url || '');
+        if (r.empty) return { empty: true };
+        return r.error ? { errors: { url: r.error } } : { data: r.value };
+      }
+    },
+    text: {
+      label: 'Text', name: 'Plain text',
+      fields: [{ key: 'text', label: 'Text', type: 'textarea', placeholder: 'Type any message…' }],
+      build(v) { return (v.text || '').trim() ? { data: v.text } : { empty: true }; }
+    },
+    email: {
+      label: 'Email', name: 'Email',
+      fields: [
+        { key: 'to', label: 'Email address', type: 'email', placeholder: 'name@company.com', inputmode: 'email', required: true },
+        { key: 'subject', label: 'Subject (optional)', type: 'text', placeholder: 'Hello' },
+        { key: 'body', label: 'Message (optional)', type: 'textarea', placeholder: 'Write a pre-filled message…' }
+      ],
+      build(v) {
+        const to = (v.to || '').trim(), sub = (v.subject || '').trim(), body = v.body || '';
+        if (!to && !sub && !body.trim()) return { empty: true };
+        if (!to) return { errors: { to: 'An email address is required.' } };
+        if (!reEmail.test(to)) return { errors: { to: 'Enter a valid email address.' } };
+        const q = [];
+        if (sub) q.push('subject=' + encodeURIComponent(sub));
+        if (body.trim()) q.push('body=' + encodeURIComponent(body));
+        return { data: 'mailto:' + to + (q.length ? '?' + q.join('&') : '') };
+      }
+    },
+    phone: {
+      label: 'Phone', name: 'Phone number',
+      fields: [{ key: 'phone', label: 'Phone number', type: 'tel', placeholder: '+55 91 91234-5678', inputmode: 'tel', hint: 'Include the country code for international use.' }],
+      build(v) {
+        const s = (v.phone || '').trim();
+        if (!s) return { empty: true };
+        const n = phoneNorm(s);
+        return n ? { data: 'tel:' + n } : { errors: { phone: 'Use digits, spaces, +, ( ) or - (3–15 digits).' } };
+      }
+    },
+    sms: {
+      label: 'SMS', name: 'SMS message',
+      fields: [
+        { key: 'number', label: 'Phone number', type: 'tel', placeholder: '+55 91 91234-5678', inputmode: 'tel', required: true },
+        { key: 'message', label: 'Message (optional)', type: 'textarea', placeholder: 'Pre-filled text message…' }
+      ],
+      build(v) {
+        const s = (v.number || '').trim(), m = v.message || '';
+        if (!s && !m.trim()) return { empty: true };
+        if (!s) return { errors: { number: 'A phone number is required.' } };
+        const n = phoneNorm(s);
+        if (!n) return { errors: { number: 'Use digits, spaces, +, ( ) or - (3–15 digits).' } };
+        return { data: 'SMSTO:' + n + ':' + m };
+      }
+    },
+    wifi: {
+      label: 'Wi‑Fi', name: 'Wi‑Fi network',
+      fields: [
+        { key: 'ssid', label: 'Network name (SSID)', type: 'text', placeholder: 'My Network', required: true },
+        { key: 'security', label: 'Security', type: 'select', options: [['WPA', 'WPA / WPA2 / WPA3'], ['WEP', 'WEP'], ['nopass', 'None (open network)']], default: 'WPA' },
+        { key: 'password', label: 'Password', type: 'password', placeholder: 'Network password', showIf: (v) => v.security !== 'nopass' },
+        { key: 'hidden', label: 'Hidden network', type: 'checkbox', hint: 'Turn on if the network doesn’t broadcast its name.' }
+      ],
+      build(v) {
+        const ssid = v.ssid || '', sec = v.security || 'WPA', pw = v.password || '';
+        if (!ssid.trim() && !pw) return { empty: true };
+        const errors = {};
+        if (!ssid.trim()) errors.ssid = 'Network name is required.';
+        else if (utf8Len(ssid) > 32) errors.ssid = 'SSIDs are limited to 32 bytes.';
+        if (sec === 'WPA' && (pw.length < 8 || pw.length > 63)) errors.password = 'WPA passwords are 8–63 characters.';
+        if (sec === 'WEP' && !pw) errors.password = 'A password is required for WEP.';
+        if (Object.keys(errors).length) return { errors };
+        return { data: 'WIFI:T:' + sec + ';S:' + wifiEsc(ssid) + ';' + (sec !== 'nopass' ? 'P:' + wifiEsc(pw) + ';' : '') + (v.hidden ? 'H:true;' : '') + ';' };
+      }
+    },
+    vcard: {
+      label: 'Contact', name: 'Contact card (vCard)',
+      fields: [
+        { key: 'first', label: 'First name', type: 'text', placeholder: 'Ana', half: true, autocomplete: 'given-name' },
+        { key: 'last', label: 'Last name', type: 'text', placeholder: 'Silva', half: true, autocomplete: 'family-name' },
+        { key: 'org', label: 'Company', type: 'text', placeholder: 'Company Ltd.', half: true },
+        { key: 'title', label: 'Job title', type: 'text', placeholder: 'Director', half: true },
+        { key: 'tel', label: 'Phone', type: 'tel', placeholder: '+55 91 91234-5678', inputmode: 'tel' },
+        { key: 'email', label: 'Email', type: 'email', placeholder: 'ana@company.com', inputmode: 'email' },
+        { key: 'site', label: 'Website', type: 'url', placeholder: 'company.com', inputmode: 'url' }
+      ],
+      build(v) {
+        const t = (k) => (v[k] || '').trim();
+        const any = ['first', 'last', 'org', 'title', 'tel', 'email', 'site'].some((k) => t(k));
+        if (!any) return { empty: true };
+        const errors = {};
+        if (!t('first') && !t('last') && !t('org')) errors.first = 'Add a name or a company.';
+        let tel = '';
+        if (t('tel')) { tel = phoneNorm(t('tel')); if (!tel) errors.tel = 'Enter a valid phone number.'; }
+        if (t('email') && !reEmail.test(t('email'))) errors.email = 'Enter a valid email address.';
+        let site = '';
+        if (t('site')) { const r = normalizeUrl(t('site')); if (r.error) errors.site = r.error; else site = r.value; }
+        if (Object.keys(errors).length) return { errors };
+        const fn = [t('first'), t('last')].filter(Boolean).join(' ') || t('org');
+        const L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + vEsc(t('last')) + ';' + vEsc(t('first')) + ';;;', 'FN:' + vEsc(fn)];
+        if (t('org')) L.push('ORG:' + vEsc(t('org')));
+        if (t('title')) L.push('TITLE:' + vEsc(t('title')));
+        if (tel) L.push('TEL;TYPE=CELL:' + tel);
+        if (t('email')) L.push('EMAIL:' + t('email'));
+        if (site) L.push('URL:' + site);
+        L.push('END:VCARD');
+        return { data: L.join('\n') };
+      }
+    },
+    geo: {
+      label: 'Location', name: 'Map location',
+      fields: [
+        { key: 'lat', label: 'Latitude', type: 'text', placeholder: '-3.2041', inputmode: 'decimal', half: true },
+        { key: 'lng', label: 'Longitude', type: 'text', placeholder: '-52.2111', inputmode: 'decimal', half: true },
+        { key: '_locate', type: 'action', label: 'Use my current location' }
+      ],
+      build(v) {
+        const a = (v.lat || '').trim().replace(',', '.'), b = (v.lng || '').trim().replace(',', '.');
+        if (!a && !b) return { empty: true };
+        const errors = {};
+        const la = Number(a), lo = Number(b);
+        if (!a || !isFinite(la) || la < -90 || la > 90) errors.lat = 'Latitude must be between -90 and 90.';
+        if (!b || !isFinite(lo) || lo < -180 || lo > 180) errors.lng = 'Longitude must be between -180 and 180.';
+        if (Object.keys(errors).length) return { errors };
+        return { data: 'geo:' + la + ',' + lo };
+      }
+    }
+  };
+
+  /* =========================================================
+     4. State
+     ========================================================= */
+  const DEFAULTS = {
+    type: 'url', ec: 'M', margin: 4,
+    fg: '#1d1d1f', gradOn: false, gradType: 'linear', grad2: '#4a67d6', gradAngle: 45,
+    eyeCustom: false, eyeFrame: '#1d1d1f', eyeBall: '#1d1d1f',
+    bg: '#ffffff', transparent: false, bgRadius: 0,
+    dots: 'square', frame: 'square', ball: 'square',
+    logoSize: 22, logoPad: 10, logoBg: true, logoBgColor: '#ffffff', logoRadius: 24, excavate: true,
+    exportSize: 1024, filename: 'qr-code', preset: 'classic'
+  };
+  let S = clone(DEFAULTS);
+  let content = {};
+  let logo = null; // {name, mime, bytes, raster, vector, img, w, h}
+  const touched = new Set();
+  let current = null; // {model, data, svg}
+
+  Object.keys(TYPES).forEach((k) => {
+    content[k] = {};
+    TYPES[k].fields.forEach((fd) => { if (fd.default !== undefined) content[k][fd.key] = fd.default; });
+  });
+  const blankContent = clone(content);
+
+  /* =========================================================
+     5. QR matrix
+     ========================================================= */
+  const EC_ORDER = ['L', 'M', 'Q', 'H'];
+  const CAP = { L: 2953, M: 2331, Q: 1663, H: 1273 };
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+
+  function effectiveEC() {
+    if (logo && EC_ORDER.indexOf(S.ec) < 2) return 'Q';
+    return S.ec;
+  }
+  function makeMatrix(text, ec, minVersion) {
+    const build = (t) => { const q = qrcode(t, ec); q.addData(text, 'Byte'); q.make(); return q; };
+    let q = build(0);
+    const v = (q.getModuleCount() - 17) / 4;
+    if (minVersion && v < minVersion) q = build(minVersion);
+    const N = q.getModuleCount();
+    const grid = new Uint8Array(N * N);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) grid[r * N + c] = q.isDark(r, c) ? 1 : 0;
+    return { N, version: (N - 17) / 4, dark: (r, c) => grid[r * N + c] === 1 };
+  }
+
+  /* =========================================================
+     6. Shape geometry (shared by preview, icons and export)
+     ========================================================= */
+  function rrect(x, y, w, h, r) {
+    const m = Math.min(w, h) / 2;
+    const [tl, tr, br, bl] = r.map((v) => clamp(v, 0, m));
+    let d = 'M' + f(x + tl) + ' ' + f(y) + 'H' + f(x + w - tr);
+    if (tr) d += 'A' + f(tr) + ' ' + f(tr) + ' 0 0 1 ' + f(x + w) + ' ' + f(y + tr);
+    d += 'V' + f(y + h - br);
+    if (br) d += 'A' + f(br) + ' ' + f(br) + ' 0 0 1 ' + f(x + w - br) + ' ' + f(y + h);
+    d += 'H' + f(x + bl);
+    if (bl) d += 'A' + f(bl) + ' ' + f(bl) + ' 0 0 1 ' + f(x) + ' ' + f(y + h - bl);
+    d += 'V' + f(y + tl);
+    if (tl) d += 'A' + f(tl) + ' ' + f(tl) + ' 0 0 1 ' + f(x + tl) + ' ' + f(y);
+    return d + 'Z';
+  }
+  const circle = (cx, cy, r) => 'M' + f(cx - r) + ' ' + f(cy) + 'a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(2 * r) + ' 0a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(-2 * r) + ' 0Z';
+  const diamond = (cx, cy, h) => 'M' + f(cx) + ' ' + f(cy - h) + 'L' + f(cx + h) + ' ' + f(cy) + 'L' + f(cx) + ' ' + f(cy + h) + 'L' + f(cx - h) + ' ' + f(cy) + 'Z';
+
+  const DOT_STYLES = [
+    ['square', 'Square'], ['rounded', 'Rounded'], ['dots', 'Dots'], ['classy', 'Classy'],
+    ['tiles', 'Tiles'], ['diamond', 'Diamond'], ['vertical', 'Vertical'], ['horizontal', 'Horizontal']
+  ];
+  const FRAME_STYLES = [['square', 'Square'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['petal', 'Petal']];
+  const BALL_STYLES = [['square', 'Square'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['petal', 'Petal'], ['diamond', 'Diamond']];
+
+  // on(r,c) -> boolean. Returns a single path so adjacent modules join seamlessly.
+  function modulesPath(on, rows, cols, ox, oy, style) {
+    let d = '';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!on(r, c)) continue;
+        const x = c + ox, y = r + oy;
+        const T = on(r - 1, c), B = on(r + 1, c), L = on(r, c - 1), R = on(r, c + 1);
+        switch (style) {
+          case 'rounded': {
+            const k = 0.5;
+            d += rrect(x, y, 1, 1, [!T && !L ? k : 0, !T && !R ? k : 0, !B && !R ? k : 0, !B && !L ? k : 0]); break;
+          }
+          case 'classy': {
+            const k = 0.5;
+            d += rrect(x, y, 1, 1, [!T && !L ? k : 0, 0, !B && !R ? k : 0, 0]); break;
+          }
+          case 'dots': d += circle(x + 0.5, y + 0.5, 0.46); break;
+          case 'tiles': d += rrect(x + 0.07, y + 0.07, 0.86, 0.86, [0.22, 0.22, 0.22, 0.22]); break;
+          case 'diamond': d += diamond(x + 0.5, y + 0.5, 0.56); break;
+          case 'vertical': { const w = 0.8, k = w / 2; d += rrect(x + 0.1, y, w, 1, [!T ? k : 0, !T ? k : 0, !B ? k : 0, !B ? k : 0]); break; }
+          case 'horizontal': { const h = 0.8, k = h / 2; d += rrect(x, y + 0.1, 1, h, [!L ? k : 0, !R ? k : 0, !R ? k : 0, !L ? k : 0]); break; }
+          default: d += 'M' + x + ' ' + y + 'h1v1h-1Z';
+        }
+      }
+    }
+    return d;
+  }
+
+  // orient: index of the corner that faces the centre of the code [tl,tr,br,bl]
+  function eyePaths(x, y, frame, ball, inward) {
+    const corners = (k) => { const a = [k, k, k, k]; return a; };
+    const petal = (k) => { const a = corners(k); a[inward] = 0; return a; };
+    let fo, fi;
+    switch (frame) {
+      case 'rounded': fo = corners(2.2); fi = corners(1.3); break;
+      case 'circle': fo = corners(3.5); fi = corners(2.5); break;
+      case 'petal': fo = petal(3.2); fi = petal(2.2); break;
+      default: fo = corners(0); fi = corners(0);
+    }
+    const framePath = rrect(x, y, 7, 7, fo) + rrect(x + 1, y + 1, 5, 5, fi);
+    let ballPath;
+    switch (ball) {
+      case 'rounded': ballPath = rrect(x + 2, y + 2, 3, 3, corners(0.9)); break;
+      case 'circle': ballPath = circle(x + 3.5, y + 3.5, 1.5); break;
+      case 'petal': ballPath = rrect(x + 2, y + 2, 3, 3, petal(1.5)); break;
+      case 'diamond': ballPath = diamond(x + 3.5, y + 3.5, 1.9); break;
+      default: ballPath = rrect(x + 2, y + 2, 3, 3, corners(0));
+    }
+    return { frame: framePath, ball: ballPath };
+  }
+
+  /* =========================================================
+     7. Renderer — single source of truth for preview & export
+     ========================================================= */
+  function logoGeometry(N, m, st) {
+    if (!logo) return null;
+    const S0 = N * st.logoSize / 100;
+    const pad = S0 * st.logoPad / 100;
+    let B = S0 + 2 * pad;
+    const maxB = Math.max(0, N - 16); // keep finder & timing patterns untouched
+    if (B > maxB) B = maxB;
+    const scale = B / (S0 + 2 * pad);
+    const s = S0 * scale;
+    const cx = m + N / 2, cy = m + N / 2;
+    return { cx, cy, B, s, bx: cx - B / 2, by: cy - B / 2, sx: cx - s / 2, sy: cy - s / 2,
+      rB: (B / 2) * st.logoRadius / 100, rS: (s / 2) * st.logoRadius / 100 };
+  }
+
+  function buildSVG(model, st, opts) {
+    opts = opts || {};
+    const N = model.N, m = st.margin, T = N + 2 * m;
+    const id = 'qg' + (++uid) + '-';
+    const size = opts.size || 512;
+    const geo = opts.noLogo ? null : logoGeometry(N, m, st);
+    const inFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= N - 7) || (r >= N - 7 && c < 7);
+    const excav = (r, c) => {
+      if (!geo || !st.excavate) return false;
+      const x = c + m, y = r + m, t = 0.08;
+      return x + 1 > geo.bx + t && x < geo.bx + geo.B - t && y + 1 > geo.by + t && y < geo.by + geo.B - t;
+    };
+    const on = (r, c) => r >= 0 && c >= 0 && r < N && c < N && model.dark(r, c) && !inFinder(r, c) && !excav(r, c);
+
+    let defs = '';
+    let main = st.fg;
+    if (st.gradOn) {
+      main = 'url(#' + id + 'g)';
+      const stops = '<stop offset="0" stop-color="' + st.fg + '"/><stop offset="1" stop-color="' + st.grad2 + '"/>';
+      if (st.gradType === 'radial') {
+        defs += '<radialGradient id="' + id + 'g" gradientUnits="userSpaceOnUse" cx="' + f(T / 2) + '" cy="' + f(T / 2) + '" r="' + f(N * 0.62) + '">' + stops + '</radialGradient>';
+      } else {
+        const a = st.gradAngle * Math.PI / 180, L = N / 2, cx = T / 2;
+        defs += '<linearGradient id="' + id + 'g" gradientUnits="userSpaceOnUse" x1="' + f(cx - Math.cos(a) * L) + '" y1="' + f(cx - Math.sin(a) * L) + '" x2="' + f(cx + Math.cos(a) * L) + '" y2="' + f(cx + Math.sin(a) * L) + '">' + stops + '</linearGradient>';
+      }
+    }
+    const frameFill = st.eyeCustom ? st.eyeFrame : main;
+    const ballFill = st.eyeCustom ? st.eyeBall : main;
+
+    let body = '';
+    if (!st.transparent) body += '<rect width="' + T + '" height="' + T + '" rx="' + f(T * st.bgRadius / 100) + '" fill="' + st.bg + '"/>';
+    body += '<path fill="' + main + '" d="' + modulesPath(on, N, N, m, m, st.dots) + '"/>';
+    let fp = '', bp = '';
+    [[0, 0, 2], [0, N - 7, 3], [N - 7, 0, 1]].forEach(([r, c, inward]) => {
+      const e = eyePaths(c + m, r + m, st.frame, st.ball, inward);
+      fp += e.frame; bp += e.ball;
+    });
+    body += '<path fill="' + frameFill + '" fill-rule="evenodd" d="' + fp + '"/>';
+    body += '<path fill="' + ballFill + '" d="' + bp + '"/>';
+
+    if (geo) {
+      if (st.logoBg) body += '<rect x="' + f(geo.bx) + '" y="' + f(geo.by) + '" width="' + f(geo.B) + '" height="' + f(geo.B) + '" rx="' + f(geo.rB) + '" fill="' + st.logoBgColor + '"/>';
+      if (opts.logoImage !== false) {
+        const href = opts.vectorLogo && logo.vector ? logo.vector : logo.raster;
+        defs += '<clipPath id="' + id + 'c"><rect x="' + f(geo.sx) + '" y="' + f(geo.sy) + '" width="' + f(geo.s) + '" height="' + f(geo.s) + '" rx="' + f(geo.rS) + '"/></clipPath>';
+        body += '<image x="' + f(geo.sx) + '" y="' + f(geo.sy) + '" width="' + f(geo.s) + '" height="' + f(geo.s) + '" preserveAspectRatio="xMidYMid meet" clip-path="url(#' + id + 'c)" xlink:href="' + href + '" href="' + href + '"/>';
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + T + ' ' + T + '" width="' + size + '" height="' + size + '"' + (opts.title ? '' : ' aria-hidden="true"') + '>' +
+      (opts.title ? '<title>' + esc(opts.title) + '</title>' : '') + (defs ? '<defs>' + defs + '</defs>' : '') + body + '</svg>';
+  }
+
+  function loadImage(src) {
+    return new Promise((res, rej) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = src; });
+  }
+
+  // PNG: rasterise the QR SVG, then paint the logo directly with canvas (reliable across Safari/Firefox/Chrome).
+  async function renderCanvas(size) {
+    const model = current.model, st = S;
+    const svg = buildSVG(model, st, { size, logoImage: false });
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const img = await loadImage(url);
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = size;
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, size, size);
+      const geo = logoGeometry(model.N, st.margin, st);
+      if (geo && logo) {
+        const k = size / (model.N + 2 * st.margin);
+        const s = geo.s * k, x = geo.sx * k, y = geo.sy * k, r = geo.rS * k;
+        ctx.save();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, s, s, r);
+        else { ctx.moveTo(x + r, y); ctx.arcTo(x + s, y, x + s, y + s, r); ctx.arcTo(x + s, y + s, x, y + s, r); ctx.arcTo(x, y + s, x, y, r); ctx.arcTo(x, y, x + s, y, r); ctx.closePath(); }
+        ctx.clip();
+        const ar = logo.w / logo.h;
+        const dw = ar >= 1 ? s : s * ar, dh = ar >= 1 ? s / ar : s;
+        ctx.drawImage(logo.img, x + (s - dw) / 2, y + (s - dh) / 2, dw, dh);
+        ctx.restore();
+      }
+      return cv;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const canvasBlob = (cv) => new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), 'image/png'));
+
+  /* =========================================================
+     8. Scannability assessment
+     ========================================================= */
+  function assess(model) {
+    const out = [];
+    let level = 3; // 3 excellent, 2 good, 1 fair, 0 poor
+    const lower = (l) => { level = Math.min(level, l); };
+    const bg = S.transparent ? '#ffffff' : S.bg;
+    const darks = [S.fg];
+    if (S.gradOn) darks.push(S.grad2);
+    if (S.eyeCustom) darks.push(S.eyeFrame, S.eyeBall);
+    const minC = Math.min.apply(null, darks.map((c) => Color.contrast(c, bg)));
+    const inverted = darks.some((c) => Color.lum(c) > Color.lum(bg));
+    if (minC < 2.2) { lower(0); out.push(['poor', 'Contrast is too low (' + minC.toFixed(1) + ':1). Most scanners will fail — darken the modules or lighten the background.']); }
+    else if (minC < 3.5) { lower(1); out.push(['fair', 'Contrast is marginal (' + minC.toFixed(1) + ':1). Aim for 4:1 or higher.']); }
+    else if (minC < 5) { lower(2); out.push(['ok', 'Contrast is good (' + minC.toFixed(1) + ':1).']); }
+    else out.push(['ok', 'Excellent contrast (' + minC.toFixed(1) + ':1).']);
+    if (inverted) { lower(1); out.push(['fair', 'Modules are lighter than the background (inverted). Some phone cameras can’t read inverted codes.']); }
+    if (S.transparent) out.push(['info', 'Transparent background: place the code on a light, plain surface' + (S.margin < 2 ? '.' : ' — the quiet zone is kept as empty space.')]);
+    if (S.margin < 2) { lower(1); out.push(['fair', 'Quiet zone is narrow. Keep at least 2 (ideally 4) modules of margin.']); }
+    if (logo) {
+      const geo = logoGeometry(model.N, S.margin, S);
+      const cover = (geo.B * geo.B) / (model.N * model.N);
+      const capacity = { L: 0.07, M: 0.15, Q: 0.25, H: 0.30 }[effectiveEC()];
+      const ratio = cover / capacity;
+      const pct = Math.round(cover * 100);
+      if (ratio > 0.75) { lower(0); out.push(['poor', 'Logo covers ~' + pct + '% of the code — too much for EC ' + effectiveEC() + '. Reduce size/padding or use level H.']); }
+      else if (ratio > 0.5) { lower(1); out.push(['fair', 'Logo covers ~' + pct + '% of the code. Test-scan before printing, or reduce its size.']); }
+      else out.push(['ok', 'Logo covers ~' + pct + '% of the code — within the safe range for EC ' + effectiveEC() + '.']);
+    }
+    if ((S.dots === 'dots' || S.dots === 'diamond') && minC < 4.5) { lower(1); out.push(['fair', 'Small module shapes need strong contrast. Consider a darker colour.']); }
+    if (model.version > 25) { lower(2); out.push(['info', 'Dense code (version ' + model.version + '). Print it larger or shorten the content for easier scanning.']); }
+    const names = ['poor', 'fair', 'good', 'excellent'];
+    const labels = ['Poor scannability', 'Fair scannability', 'Good scannability', 'Excellent scannability'];
+    return { level: names[level], label: labels[level], items: out };
+  }
+
+  /* =========================================================
+     9. Presets
+     ========================================================= */
+  const PRESETS = [
+    { id: 'classic', name: 'Classic', v: { fg: '#111111', gradOn: false, bg: '#ffffff', eyeCustom: false, dots: 'square', frame: 'square', ball: 'square', transparent: false, bgRadius: 0 } },
+    { id: 'graphite', name: 'Graphite', v: { fg: '#2c2c2e', gradOn: false, bg: '#f6f6f7', eyeCustom: false, dots: 'rounded', frame: 'rounded', ball: 'rounded', transparent: false, bgRadius: 6 } },
+    { id: 'ocean', name: 'Ocean', v: { fg: '#1d3a8a', gradOn: true, gradType: 'linear', grad2: '#0f6b7d', gradAngle: 45, bg: '#ffffff', eyeCustom: false, dots: 'rounded', frame: 'circle', ball: 'circle', transparent: false, bgRadius: 8 } },
+    { id: 'sage', name: 'Sage', v: { fg: '#2e4a3b', gradOn: false, bg: '#f3f6f1', eyeCustom: true, eyeFrame: '#2e4a3b', eyeBall: '#567a5f', dots: 'classy', frame: 'petal', ball: 'petal', transparent: false, bgRadius: 6 } },
+    { id: 'plum', name: 'Plum', v: { fg: '#3f2453', gradOn: true, gradType: 'radial', grad2: '#6b2f5a', bg: '#fbf8fb', eyeCustom: false, dots: 'dots', frame: 'circle', ball: 'circle', transparent: false, bgRadius: 10 } },
+    { id: 'terracotta', name: 'Terracotta', v: { fg: '#7a3320', gradOn: true, gradType: 'linear', grad2: '#5b2a3c', gradAngle: 135, bg: '#fdf8f4', eyeCustom: false, dots: 'tiles', frame: 'rounded', ball: 'rounded', transparent: false, bgRadius: 6 } },
+    { id: 'ink', name: 'Ink', v: { fg: '#1f2a44', gradOn: false, bg: '#eef2f8', eyeCustom: true, eyeFrame: '#1f2a44', eyeBall: '#3a5bc7', dots: 'vertical', frame: 'rounded', ball: 'circle', transparent: false, bgRadius: 8 } },
+    { id: 'mono', name: 'Mono Dots', v: { fg: '#000000', gradOn: false, bg: '#ffffff', eyeCustom: false, dots: 'dots', frame: 'circle', ball: 'diamond', transparent: false, bgRadius: 0 } }
+  ];
+
+  /* =========================================================
+     10. UI — build dynamic pieces
+     ========================================================= */
+  const ui = {
+    types: $('#qgTypes'), form: $('#qgForm'), art: $('#qgArt'), canvas: $('#qgCanvas'), overlay: $('#qgOverlay'),
+    meta: $('#qgMeta'), encoded: $('#qgEncoded'), badge: $('#qgBadge'), checks: $('#qgChecks'), counter: $('#qgCounter'),
+    toasts: $('#qgToasts'), file: $('#qgFile'), drop: $('#qgDrop')
+  };
+  const svgIcon = (inner, sz) => '<svg width="' + (sz || 18) + '" height="' + (sz || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+
+  // Content type chips
+  ui.types.innerHTML = Object.keys(TYPES).map((k) => '<button type="button" class="qg-chip" data-type="' + k + '" aria-pressed="false">' + svgIcon(ICON[k]) + '<span>' + TYPES[k].label + '</span></button>').join('');
+
+  function renderForm() {
+    const t = TYPES[S.type], vals = content[S.type];
+    let html = '', row = [];
+    const flush = () => { if (row.length) { html += row.length === 2 ? '<div class="qg-row">' + row.join('') + '</div>' : row[0]; row = []; } };
+    t.fields.forEach((fd) => {
+      const id = 'qgf-' + S.type + '-' + fd.key;
+      const v = vals[fd.key] !== undefined ? vals[fd.key] : '';
+      let ctl = '';
+      if (fd.type === 'action') {
+        flush();
+        html += '<button type="button" class="qg-btn sm" data-action="locate" style="justify-self:start">' + svgIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>', 15) + fd.label + '</button>';
+        return;
+      }
+      if (fd.type === 'checkbox') {
+        flush();
+        html += '<div class="qg-switch-row" data-field="' + fd.key + '"><div class="qg-st"><b>' + fd.label + '</b>' + (fd.hint ? '<small>' + fd.hint + '</small>' : '') + '</div><label class="qg-switch"><input type="checkbox" id="' + id + '" data-key="' + fd.key + '"' + (v ? ' checked' : '') + ' aria-label="' + esc(fd.label) + '"><span></span></label></div>';
+        return;
+      }
+      if (fd.type === 'textarea') ctl = '<textarea id="' + id + '" data-key="' + fd.key + '" rows="4" placeholder="' + esc(fd.placeholder || '') + '">' + esc(v) + '</textarea>';
+      else if (fd.type === 'select') ctl = '<select id="' + id + '" data-key="' + fd.key + '">' + fd.options.map((o) => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+      else if (fd.type === 'password') ctl = '<div class="qg-input-wrap"><input type="password" id="' + id + '" data-key="' + fd.key + '" value="' + esc(v) + '" placeholder="' + esc(fd.placeholder || '') + '" autocomplete="off" spellcheck="false"><button type="button" class="qg-reveal" data-action="reveal" aria-label="Show password">' + svgIcon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 17) + '</button></div>';
+      else ctl = '<input type="' + (fd.type === 'url' ? 'text' : fd.type) + '" id="' + id + '" data-key="' + fd.key + '" value="' + esc(v) + '" placeholder="' + esc(fd.placeholder || '') + '"' + (fd.inputmode ? ' inputmode="' + fd.inputmode + '"' : '') + ' autocomplete="' + (fd.autocomplete || 'off') + '" spellcheck="false">';
+      const block = '<div class="qg-field" data-field="' + fd.key + '"><label class="qg-label" for="' + id + '">' + fd.label + '</label>' + ctl + (fd.hint ? '<p class="qg-hint">' + fd.hint + '</p>' : '') + '<p class="qg-err" id="' + id + '-err" role="alert"></p></div>';
+      if (fd.half) { row.push(block); if (row.length === 2) flush(); } else { flush(); html += block; }
+    });
+    flush();
+    ui.form.innerHTML = html;
+    applyFieldVisibility();
+  }
+  function applyFieldVisibility() {
+    const t = TYPES[S.type], vals = content[S.type];
+    t.fields.forEach((fd) => {
+      if (!fd.showIf) return;
+      const el = $('[data-field="' + fd.key + '"]', ui.form);
+      if (el) el.hidden = !fd.showIf(vals);
+    });
+  }
+
+  // Style tiles with real geometry
+  const SAMPLE = [[1, 1, 0, 1, 0], [0, 1, 1, 1, 0], [1, 0, 1, 0, 1], [1, 1, 1, 0, 1], [0, 1, 0, 1, 1]];
+  const sampleOn = (r, c) => r >= 0 && c >= 0 && r < 5 && c < 5 && SAMPLE[r][c] === 1;
+  $('#qgDotTiles').innerHTML = DOT_STYLES.map(([k, n]) => '<button type="button" class="qg-tile" data-value="' + k + '" aria-pressed="false"><svg viewBox="-0.5 -0.5 6 6"><path fill="currentColor" d="' + modulesPath(sampleOn, 5, 5, 0, 0, k) + '"/></svg>' + n + '</button>').join('');
+  $('#qgFrameTiles').innerHTML = FRAME_STYLES.map(([k, n]) => { const e = eyePaths(0, 0, k, 'square', 2); return '<button type="button" class="qg-tile" data-value="' + k + '" aria-pressed="false"><svg viewBox="-1 -1 9 9"><path fill="currentColor" fill-rule="evenodd" d="' + e.frame + '"/><path fill="currentColor" opacity=".25" d="' + e.ball + '"/></svg>' + n + '</button>'; }).join('');
+  $('#qgBallTiles').innerHTML = BALL_STYLES.map(([k, n]) => { const e = eyePaths(0, 0, 'square', k, 2); return '<button type="button" class="qg-tile" data-value="' + k + '" aria-pressed="false"><svg viewBox="-1 -1 9 9"><path fill="currentColor" opacity=".25" fill-rule="evenodd" d="' + e.frame + '"/><path fill="currentColor" d="' + e.ball + '"/></svg>' + n + '</button>'; }).join('');
+
+  // Preset thumbnails rendered with the real engine
+  const sampleModel = makeMatrix('https://example.com', 'M');
+  $('#qgPresets').innerHTML = PRESETS.map((p) => {
+    const st = Object.assign({}, DEFAULTS, p.v, { margin: 2 });
+    const savedLogo = logo; logo = null;
+    const svg = buildSVG(sampleModel, st, { size: 120 });
+    logo = savedLogo;
+    return '<button type="button" class="qg-preset" data-preset="' + p.id + '" aria-pressed="false"><span class="qg-pv">' + svg + '</span>' + p.name + '</button>';
+  }).join('');
+
+  // Colour fields
+  $$('.qg-color[data-color]').forEach((el) => {
+    const key = el.dataset.color;
+    el.innerHTML = '<label class="qg-swatch"><input type="color" aria-label="Pick colour"><span></span></label><input type="text" maxlength="7" spellcheck="false" aria-label="HEX colour">';
+    const picker = $('input[type=color]', el), hex = $('input[type=text]', el), sw = $('span', el);
+    el._set = (v) => { picker.value = v; if (document.activeElement !== hex) hex.value = v.toUpperCase(); sw.style.background = v; el.classList.remove('invalid'); };
+    picker.addEventListener('input', () => { set(key, picker.value); });
+    hex.addEventListener('input', () => {
+      const n = Color.normalize(hex.value);
+      el.classList.toggle('invalid', !n && hex.value.length > 0);
+      if (n) set(key, n);
+    });
+    hex.addEventListener('blur', () => { hex.value = S[key].toUpperCase(); el.classList.remove('invalid'); });
+  });
+
+  /* =========================================================
+     11. Sync: state → controls
+     ========================================================= */
+  const fmtOut = {
+    gradAngle: (v) => v + '°', logoSize: (v) => v + '%', logoPad: (v) => v + '%', logoRadius: (v) => v + '%',
+    bgRadius: (v) => v + '%', margin: (v) => v + (v === 1 ? ' module' : ' modules')
+  };
+  function rangeFill(el) { const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', p + '%'); }
+  function evalCond(expr) {
+    return expr.split('&').every((part) => {
+      let neg = false, p = part.trim();
+      if (p[0] === '!') { neg = true; p = p.slice(1); }
+      let val;
+      if (p.includes('=')) { const [k, v] = p.split('='); val = String(S[k]) === v; }
+      else val = p === 'hasLogo' ? !!logo : !!S[p];
+      return neg ? !val : val;
+    });
+  }
+  function syncControls() {
+    $$('.qg-chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === S.type)));
+    $$('[data-bind]').forEach((el) => {
+      const k = el.dataset.bind;
+      if (el.type === 'checkbox') el.checked = !!S[k];
+      else if (document.activeElement !== el) el.value = S[k];
+      if (el.type === 'range') rangeFill(el);
+    });
+    $$('[data-out]').forEach((el) => { const k = el.dataset.out; el.textContent = fmtOut[k] ? fmtOut[k](S[k]) : S[k]; });
+    $$('[data-choice]').forEach((g) => {
+      const k = g.dataset.choice;
+      $$('[data-value]', g).forEach((b) => b.setAttribute('aria-pressed', String(String(S[k]) === b.dataset.value)));
+    });
+    $$('.qg-color[data-color]').forEach((el) => el._set(S[el.dataset.color]));
+    $$('[data-show-if]').forEach((el) => { el.hidden = !evalCond(el.dataset.showIf); });
+    $$('[data-disable-if]').forEach((el) => {
+      const dis = evalCond(el.dataset.disableIf);
+      el.classList.toggle('is-disabled', dis);
+      $$('input,button,select,textarea', el).forEach((i) => { i.disabled = dis; });
+      if (el.matches('input,button')) el.disabled = dis;
+    });
+    // EC: L/M unavailable while a logo is present
+    $$('[data-choice="ec"] button').forEach((b) => { b.disabled = !!logo && (b.dataset.value === 'L' || b.dataset.value === 'M'); });
+    const eff = effectiveEC();
+    $$('[data-choice="ec"] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === eff)));
+    $('#qgEcHint').textContent = logo ? 'logo active' : '';
+    $$('.qg-preset').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === S.preset)));
+    // Logo card
+    if (logo) {
+      $('#qgLogoThumb').src = logo.raster;
+      $('#qgLogoName').textContent = logo.name;
+      $('#qgLogoInfo').textContent = logo.mime.replace('image/', '').replace('+xml', '').toUpperCase() + ' · ' + (logo.bytes > 1048576 ? (logo.bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(logo.bytes / 1024)) + ' KB');
+    }
+    // Summaries
+    const sum = (k, t) => { const el = $('[data-sum="' + k + '"]'); if (el) el.textContent = t; };
+    sum('content', TYPES[S.type].name);
+    const pr = PRESETS.find((p) => p.id === S.preset);
+    sum('presets', pr ? pr.name : 'Custom');
+    sum('colors', S.fg.toUpperCase() + (S.gradOn ? ' → ' + S.grad2.toUpperCase() : '') + (S.eyeCustom ? ' · custom corners' : ''));
+    sum('logo', logo ? logo.name : 'None');
+    const nm = (list, k) => (list.find((x) => x[0] === k) || [0, k])[1];
+    sum('style', nm(DOT_STYLES, S.dots) + ' · ' + nm(FRAME_STYLES, S.frame) + ' corners · EC ' + eff);
+    sum('background', (S.transparent ? 'Transparent' : S.bg.toUpperCase()) + ' · margin ' + S.margin);
+    sum('export', S.exportSize + ' px PNG · SVG');
+  }
+
+  /* =========================================================
+     12. Generate & render preview
+     ========================================================= */
+  let raf = 0;
+  function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); }
+
+  function setFieldErrors(errors) {
+    $$('.qg-field[data-field]', ui.form).forEach((el) => {
+      const k = el.dataset.field;
+      const input = $('[data-key]', el);
+      const val = input ? (input.type === 'checkbox' ? '' : input.value) : '';
+      const show = errors && errors[k] && (touched.has(S.type + ':' + k) || val.trim());
+      el.classList.toggle('invalid', !!show);
+      const err = $('.qg-err', el);
+      if (err) err.textContent = show ? errors[k] : '';
+      if (input) input.setAttribute('aria-invalid', show ? 'true' : 'false');
+    });
+  }
+  let placeholderModel = null;
+  function showState(kind, title, msg) {
+    current = null;
+    if (!placeholderModel) placeholderModel = makeMatrix('https://example.com/qr', 'M');
+    const savedLogo = logo; if (kind !== 'ok') logo = null;
+    ui.art.innerHTML = buildSVG(placeholderModel, S, { size: 512 });
+    logo = savedLogo;
+    ui.canvas.classList.add('muted');
+    ui.canvas.classList.toggle('checker', false);
+    ui.overlay.hidden = false;
+    ui.overlay.className = 'qg-overlay' + (kind === 'error' ? ' err' : '');
+    ui.overlay.innerHTML = '<div><b>' + esc(title) + '</b>' + esc(msg) + '</div>';
+    ui.meta.innerHTML = '';
+    ui.encoded.textContent = '';
+    ui.badge.dataset.level = kind === 'error' ? 'poor' : 'none';
+    $('span', ui.badge).textContent = kind === 'error' ? 'Needs attention' : 'Waiting for content';
+    ui.checks.innerHTML = '';
+    ui.checks.hidden = true; ui.badge.setAttribute('aria-expanded', 'false');
+    $$('[data-needs-qr]').forEach((b) => { b.disabled = true; });
+  }
+
+  function update() {
+    syncControls();
+    const res = TYPES[S.type].build(content[S.type]);
+    setFieldErrors(res.errors);
+    // byte counter
+    const ec = effectiveEC();
+    if (res.data) {
+      const n = utf8Len(res.data);
+      ui.counter.textContent = n.toLocaleString() + ' / ' + CAP[ec].toLocaleString() + ' bytes';
+      ui.counter.classList.toggle('over', n > CAP[ec]);
+    } else ui.counter.textContent = '';
+
+    if (res.empty) return showState('empty', 'Add some content', 'Your QR code appears here as you type.');
+    if (res.errors) return showState('error', 'Check the highlighted field', Object.values(res.errors)[0]);
+    let model;
+    try { model = makeMatrix(res.data, ec, logo ? 4 : 0); }
+    catch (e) {
+      ui.counter.classList.add('over');
+      return showState('error', 'Too much content', 'This exceeds QR capacity at error correction ' + ec + '. Shorten the content' + (ec !== 'L' && !logo ? ' or lower the error correction level.' : logo ? ' or remove the logo.' : '.'));
+    }
+    const first = !current;
+    current = { model, data: res.data };
+    ui.art.innerHTML = buildSVG(model, S, { size: 512, vectorLogo: true, title: 'QR code for ' + res.data.slice(0, 80) });
+    if (first) { ui.art.classList.remove('qg-pop'); void ui.art.offsetWidth; ui.art.classList.add('qg-pop'); }
+    ui.canvas.classList.remove('muted');
+    ui.canvas.classList.toggle('checker', S.transparent);
+    ui.overlay.hidden = true;
+    ui.meta.innerHTML = '<span>' + TYPES[S.type].name + '</span><span>Version ' + model.version + '</span><span>' + model.N + ' × ' + model.N + ' modules</span><span>EC ' + ec + '</span>';
+    ui.encoded.textContent = res.data.replace(/\n/g, ' ⏎ ');
+    ui.encoded.title = res.data;
+    const a = assess(model);
+    ui.badge.dataset.level = a.level;
+    $('span', ui.badge).textContent = a.label;
+    ui.checks.innerHTML = a.items.map(([lv, t]) => '<li class="' + lv + '"><i></i><span>' + esc(t) + '</span></li>').join('');
+    if (a.level === 'poor' || a.level === 'fair') { ui.checks.hidden = false; ui.badge.setAttribute('aria-expanded', 'true'); }
+    $$('[data-needs-qr]').forEach((b) => { b.disabled = false; });
+  }
+
+  /* =========================================================
+     13. State setters
+     ========================================================= */
+  const STYLE_KEYS = ['fg', 'gradOn', 'gradType', 'grad2', 'gradAngle', 'eyeCustom', 'eyeFrame', 'eyeBall', 'bg', 'transparent', 'bgRadius', 'dots', 'frame', 'ball'];
+  function set(key, val) {
+    if (S[key] === val) return;
+    S[key] = val;
+    if (STYLE_KEYS.includes(key)) S.preset = null;
+    if (key === 'eyeCustom' && val && S.eyeFrame === DEFAULTS.eyeFrame && S.eyeBall === DEFAULTS.eyeBall) { S.eyeFrame = S.fg; S.eyeBall = S.fg; }
+    schedule();
+  }
+
+  /* =========================================================
+     14. Toasts
+     ========================================================= */
+  function toast(msg, opts) {
+    opts = opts || {};
+    const el = document.createElement('div');
+    el.className = 'qg-toast' + (opts.error ? ' error' : '');
+    el.innerHTML = '<span>' + esc(msg) + '</span>' + (opts.action ? '<button type="button" class="qg-btn sm">' + esc(opts.action) + '</button>' : '');
+    ui.toasts.appendChild(el);
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+    if (opts.action) $('button', el).addEventListener('click', () => { opts.onAction(); close(); });
+    setTimeout(close, opts.duration || (opts.action ? 6000 : 2600));
+    while (ui.toasts.children.length > 3) ui.toasts.firstChild.remove();
+  }
+
+  /* =========================================================
+     15. Logo upload
+     ========================================================= */
+  const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif', 'image/bmp'];
+  const readAsDataURL = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  async function handleLogo(file) {
+    if (!file) return;
+    const okType = LOGO_TYPES.includes(file.type) || /\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i.test(file.name);
+    if (!okType) return toast('Unsupported format. Use PNG, JPG, SVG, WebP or GIF.', { error: true });
+    if (file.size > 8 * 1024 * 1024) return toast('That image is larger than 8 MB.', { error: true });
+    try {
+      const src = await readAsDataURL(file);
+      const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+      const img = await loadImage(src);
+      let w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) { w = h = 512; }
+      // downscale large rasters; render SVG at high resolution
+      const MAX = 1024, k = isSvg ? MAX / Math.max(w, h) : Math.min(1, MAX / Math.max(w, h));
+      const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, cw, ch);
+      const opaque = file.type === 'image/jpeg';
+      const raster = cv.toDataURL(opaque ? 'image/jpeg' : 'image/png', 0.92);
+      const rimg = await loadImage(raster);
+      const hadLogo = !!logo;
+      logo = { name: file.name || 'logo', mime: isSvg ? 'image/svg+xml' : (file.type || 'image/png'), bytes: file.size, raster, vector: isSvg ? src : null, img: rimg, w: cw, h: ch };
+      if (!hadLogo) S.ec = 'H';
+      toast(hadLogo ? 'Logo replaced' : 'Logo added — error correction set to H');
+      schedule();
+    } catch (e) {
+      toast('Couldn’t read that image. It may be corrupted or unsupported.', { error: true });
+    } finally { ui.file.value = ''; }
+  }
+  ui.file.addEventListener('change', () => handleLogo(ui.file.files[0]));
+  ['dragenter', 'dragover'].forEach((ev) => ui.drop.addEventListener(ev, (e) => { e.preventDefault(); ui.drop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => ui.drop.addEventListener(ev, (e) => { e.preventDefault(); ui.drop.classList.remove('drag'); }));
+  ui.drop.addEventListener('drop', (e) => { const fl = e.dataTransfer && e.dataTransfer.files; if (fl && fl[0]) handleLogo(fl[0]); });
+  $('#qgLogoReplace').addEventListener('click', () => ui.file.click());
+  $('#qgLogoRemove').addEventListener('click', () => {
+    const prev = logo; logo = null;
+    toast('Logo removed', { action: 'Undo', onAction: () => { logo = prev; schedule(); } });
+    schedule();
+  });
+
+  /* =========================================================
+     16. Export & clipboard
+     ========================================================= */
+  function fileBase() {
+    const n = (S.filename || '').trim().replace(/\.(png|svg)$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, '-').slice(0, 80);
+    return n || 'qr-code';
+  }
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  function exportSVGString() {
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + buildSVG(current.model, S, { size: S.exportSize, vectorLogo: true }).replace(' aria-hidden="true"', '');
+  }
+  async function withBusy(btn, fn) {
+    if (btn.dataset.busy) return;
+    btn.dataset.busy = '1'; btn.disabled = true;
+    try { await fn(); } finally { delete btn.dataset.busy; btn.disabled = !current; }
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      ta.remove(); return ok;
+    }
+  }
+
+  $('#qgDlPng').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+    if (!current) return;
+    try { const cv = await renderCanvas(S.exportSize); download(await canvasBlob(cv), fileBase() + '.png'); toast('PNG downloaded · ' + S.exportSize + ' × ' + S.exportSize + ' px'); }
+    catch (err) { toast('PNG export failed. Try a different logo or the SVG export.', { error: true }); }
+  }));
+  $('#qgDlSvg').addEventListener('click', () => {
+    if (!current) return;
+    download(new Blob([exportSVGString()], { type: 'image/svg+xml;charset=utf-8' }), fileBase() + '.svg');
+    toast('SVG downloaded');
+  });
+  $('#qgCopyImg').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+    if (!current) return;
+    const size = Math.min(S.exportSize, 1024);
+    try {
+      if (!(navigator.clipboard && window.ClipboardItem)) throw new Error('unsupported');
+      const blobP = renderCanvas(size).then(canvasBlob);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]);
+      toast('Image copied to clipboard');
+    } catch (err) {
+      const ok = await copyText(current.data);
+      toast(ok ? 'Image copying isn’t available here — copied the encoded text instead' : 'Clipboard access was blocked by the browser', { error: !ok });
+    }
+  }));
+  $('#qgCopySvg').addEventListener('click', async () => {
+    if (!current) return;
+    const ok = await copyText(exportSVGString());
+    toast(ok ? 'SVG code copied' : 'Clipboard access was blocked by the browser', { error: !ok });
+  });
+  $('#qgCopyText').addEventListener('click', async () => {
+    if (!current) return;
+    const ok = await copyText(current.data);
+    toast(ok ? 'Encoded text copied' : 'Clipboard access was blocked by the browser', { error: !ok });
+  });
+
+  /* =========================================================
+     17. Event wiring
+     ========================================================= */
+  // Accordion
+  $$('.qg-sec').forEach((sec) => {
+    const btn = $('.qg-sec-btn', sec);
+    btn.addEventListener('click', () => {
+      const open = !sec.classList.contains('open');
+      sec.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    });
+  });
+  // Type chips
+  ui.types.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-type]'); if (!b || b.dataset.type === S.type) return;
+    S.type = b.dataset.type; renderForm(); schedule();
+    const first = $('input:not([type=checkbox]),textarea', ui.form); if (first && window.matchMedia('(pointer:fine)').matches) first.focus();
+  });
+  // Content inputs
+  ui.form.addEventListener('input', (e) => {
+    const el = e.target.closest('[data-key]'); if (!el) return;
+    content[S.type][el.dataset.key] = el.type === 'checkbox' ? el.checked : el.value;
+    touched.add(S.type + ':' + el.dataset.key);
+    applyFieldVisibility(); schedule();
+  });
+  ui.form.addEventListener('change', (e) => { if (e.target.matches('select,[type=checkbox]')) { applyFieldVisibility(); schedule(); } });
+  ui.form.addEventListener('focusout', (e) => { const el = e.target.closest('[data-key]'); if (el) { touched.add(S.type + ':' + el.dataset.key); schedule(); } });
+  ui.form.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-action]'); if (!a) return;
+    if (a.dataset.action === 'reveal') {
+      const inp = $('input', a.parentNode); const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password'; a.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      a.style.color = show ? 'var(--accent)' : '';
+    }
+    if (a.dataset.action === 'locate') {
+      if (!navigator.geolocation) return toast('Location isn’t available in this browser', { error: true });
+      a.disabled = true;
+      navigator.geolocation.getCurrentPosition((p) => {
+        a.disabled = false;
+        content.geo.lat = p.coords.latitude.toFixed(6); content.geo.lng = p.coords.longitude.toFixed(6);
+        renderForm(); schedule(); toast('Location filled in');
+      }, () => { a.disabled = false; toast('Couldn’t get your location — permission denied or unavailable', { error: true }); }, { enableHighAccuracy: true, timeout: 10000 });
+    }
+  });
+  // Bound controls
+  document.addEventListener('input', (e) => {
+    const el = e.target; if (!el.matches || !el.matches('[data-bind]')) return;
+    const k = el.dataset.bind;
+    if (el.type === 'checkbox') set(k, el.checked);
+    else if (el.type === 'range') { rangeFill(el); set(k, Number(el.value)); }
+    else set(k, el.value);
+  });
+  document.addEventListener('change', (e) => { const el = e.target; if (el.matches && el.matches('[data-bind][type=checkbox]')) set(el.dataset.bind, el.checked); });
+  $('#qgFilename').addEventListener('blur', (e) => { if (!e.target.value.trim()) { S.filename = 'qr-code'; e.target.value = 'qr-code'; } });
+  // Choice groups
+  $$('[data-choice]').forEach((g) => g.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-value]'); if (!b || b.disabled) return;
+    const k = g.dataset.choice;
+    set(k, typeof DEFAULTS[k] === 'number' ? Number(b.dataset.value) : b.dataset.value);
+  }));
+  // Presets
+  $('#qgPresets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]'); if (!b) return;
+    const p = PRESETS.find((x) => x.id === b.dataset.preset);
+    const base = {}; STYLE_KEYS.forEach((k) => { base[k] = DEFAULTS[k]; });
+    Object.assign(S, base, p.v, { preset: p.id });
+    if (!p.v.eyeCustom) { S.eyeFrame = S.fg; S.eyeBall = S.fg; }
+    schedule(); toast(p.name + ' preset applied');
+  });
+  // Swap
+  $('#qgSwap').addEventListener('click', () => {
+    const a = S.fg; S.fg = S.bg; S.bg = a; S.transparent = false; S.preset = null; schedule();
+  });
+  // Badge toggles detailed checks
+  ui.badge.addEventListener('click', () => {
+    if (!ui.checks.innerHTML) return;
+    ui.checks.hidden = !ui.checks.hidden;
+    ui.badge.setAttribute('aria-expanded', String(!ui.checks.hidden));
+  });
+  // Clear content
+  $('#qgClear').addEventListener('click', () => {
+    const prev = clone(content[S.type]);
+    const had = Object.values(prev).some((v) => typeof v === 'string' ? v.trim() : false);
+    content[S.type] = clone(blankContent[S.type]);
+    Array.from(touched).forEach((t) => { if (t.startsWith(S.type + ':')) touched.delete(t); });
+    renderForm(); schedule();
+    if (had) toast('Content cleared', { action: 'Undo', onAction: () => { content[S.type] = prev; renderForm(); schedule(); } });
+    const first = $('input:not([type=checkbox]),textarea', ui.form); if (first) first.focus();
+  });
+  // Reset all
+  $('#qgResetAll').addEventListener('click', () => {
+    const snap = { S: clone(S), content: clone(content), logo };
+    S = clone(DEFAULTS); content = clone(blankContent); logo = null; touched.clear();
+    renderForm(); schedule();
+    toast('All settings reset', { action: 'Undo', onAction: () => { S = snap.S; content = snap.content; logo = snap.logo; renderForm(); schedule(); } });
+  });
+  // Paste an image anywhere while the Logo section is open
+  document.addEventListener('paste', (e) => {
+    if (!$('[data-sec="logo"]').classList.contains('open')) return;
+    const item = Array.from((e.clipboardData && e.clipboardData.items) || []).find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+    if (item) { e.preventDefault(); handleLogo(item.getAsFile()); }
+  });
+
+  /* =========================================================
+     18. Init
+     ========================================================= */
+  renderForm();
+  update();
+})();
+
+</script>
+</body>
+</html>
