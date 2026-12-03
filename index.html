@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>QR Code Generator</title>
+<title>QR Bird</title>
 <meta name="description" content="Generate, customise and export scannable QR codes in PNG and SVG.">
 <style>
 /* =========================================================
@@ -268,6 +268,10 @@ body { background: #f3f4f7; }
 .qrg .qg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
 .qrg .qg-actions .qg-btn.primary { grid-column: 1 / -1; }
 
+.qrg .qg-foot { margin: 28px auto 0; display: flex; justify-content: center; }
+.qrg .qg-foot p { margin: 0; padding: 9px 18px; border-radius: 99px; font-size: 12.5px; color: var(--text-2); letter-spacing: .01em; }
+.qrg .qg-foot b { font-weight: 600; color: var(--text); }
+
 /* ---------- toast ---------- */
 .qrg .qg-toasts { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; z-index: 50; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
 .qrg .qg-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 14px; font-size: 13.5px; font-weight: 550;
@@ -319,10 +323,10 @@ body { background: #f3f4f7; }
     <header class="qg-head glass">
       <div class="qg-brand">
         <div class="qg-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>
+          <img src="img/Qr-Bird.png" alt="qr bird" width="35px">
         </div>
         <div style="min-width:0">
-          <h1 class="qg-title">QR Code Generator</h1>
+          <h1 class="qg-title">QR Bird :: Code Generator</h1>
           <p class="qg-sub">Create, style and export scannable QR codes — everything runs in your browser.</p>
         </div>
       </div>
@@ -558,6 +562,10 @@ body { background: #f3f4f7; }
         </div>
       </section>
     </main>
+
+    <footer class="qg-foot">
+      <p class="glass">Designed by <b>Angell Bëlger</b></p>
+    </footer>
   </div>
 
   <div class="qg-toasts" id="qgToasts" role="status" aria-live="polite"></div>
